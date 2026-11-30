@@ -13,7 +13,7 @@ from unittest import mock
 
 from comun import RAIZ
 from app import almacen, fiscal, servidor
-from app.mods.caudal import capa, cliente, opciones
+from app.mods.caudal import cliente, opciones
 import test_mods_caudal as base
 
 DATOS = os.path.join(RAIZ, "tests", "datos")

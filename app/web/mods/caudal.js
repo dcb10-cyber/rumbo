@@ -19,7 +19,7 @@
 
   const M = window.Mods;
   if (!M || location.protocol === "file:") return;
-  const { escH } = M.util;
+  const { escH, num } = M.util;
   const ESPERA = 60 * 1000;
   let est = null;            // lo último de /api/caudal-mod/estado
   let ultima = 0;            // cuándo se sincronizó por última vez (ms)
@@ -60,7 +60,6 @@
   /* ---------------------------------------------- ayudas */
   const hora = iso => (iso && iso.length >= 16 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}` : "");
   const fecha = iso => (iso && iso.length >= 10 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
-  const num = (v, d = 2) => Number(v || 0).toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: d });
   const obligatorios = () => ((est && est.pendientes) || []).filter(p => p.obligatorio);
   // ¿Estás a medias con algo? (un formulario abierto o escribiendo en Mis datos): entonces no se recarga sola.
   function formAbierto() {
@@ -191,8 +190,9 @@
       despuesDe: "datos", pinta: pintaPestana });
   }
 
+  const SOLO_SALDO = ["efectivo", "deuda"];   // como almacen.SOLO_SALDO: cuentas y deudas solo llevan saldos
   function opciones(clase, actual) {
-    const vale = p => (clase === "cuenta" ? p.tipo === "efectivo" || p.tipo === "deuda" : p.tipo !== "efectivo" && p.tipo !== "deuda");
+    const vale = p => (clase === "cuenta") === SOLO_SALDO.includes(p.tipo);
     const lista = ((est && est.productos) || []).filter(vale);
     if (!lista.length) return '<option value="">(no tienes productos de ese tipo)</option>';
     return '<option value="">Elige un producto…</option>' + lista.map(p =>
@@ -317,5 +317,4 @@
 
   /* ---------------------------------------------- arranque */
   cargaEstado().then(() => { if (est && est.activo) sincroniza(false); });
-  M.registra({});
 })();

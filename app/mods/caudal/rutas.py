@@ -29,6 +29,8 @@ import os
 import re
 import threading
 
+from ... import almacen
+from ..comun import servidor as _servidor
 from . import capa, cliente, opciones, traductor
 
 _SYNC = threading.Lock()   # una sola sincronización a la vez
@@ -38,11 +40,6 @@ BLOQUEADOS = ("compra", "venta", "dividendo", "comision")
 MSG_DE_CAUDAL = "Este movimiento viene de Caudal: edítalo allí."
 MSG_VALOR_DE_CAUDAL = "Este saldo viene de Caudal: cámbialo allí."
 _ID_OK = re.compile(r"[A-Za-z0-9_.\-]{1,40}")
-
-
-def _servidor():
-    from ... import servidor
-    return servidor
 
 
 def _fmt(fecha):
@@ -186,7 +183,7 @@ def sincroniza():
             _ULTIMO[perfil] = r
             return r
         crudo, problemas = {}, []
-        for nombre, (estado, _version_, cuerpo) in respuestas.items():
+        for nombre, (estado, _, cuerpo) in respuestas.items():
             if estado == 304:
                 if not crudo_viejo.get(nombre):
                     problemas.append(f"Caudal dice que «{nombre}» no ha cambiado, pero no lo tengo guardado.")
@@ -235,7 +232,7 @@ def enlaza(datos):
             p = next((x for x in base.get("productos", []) if x.get("id") == producto), None)
             if not p:
                 return {"ok": False, "errores": ["Ese producto ya no existe."]}, 400
-            solo_saldo = p.get("tipo") in ("efectivo", "deuda")
+            solo_saldo = p.get("tipo") in almacen.SOLO_SALDO
             if clase == "cuenta" and not solo_saldo:
                 return {"ok": False, "errores": ["Una cuenta de Caudal solo se enlaza con un producto de tipo "
                                                  "«Cuenta / efectivo» o «Deuda / préstamo»."]}, 400
@@ -281,7 +278,7 @@ def estado():
                  for p in (base or {}).get("productos", []) if p.get("id")]
     return {
         "ok": True, "activo": True, "perfil": perfil, "perfilActivo": s.perfiles()["activo"], "desde": cfgc["desde"],
-        "url": cliente.comprueba_url(cfgc["url"]) if _url_ok(cfgc["url"]) else cfgc["url"],
+        "url": _url_limpia(cfgc["url"]),
         "sincronizado": foto.get("sincronizado"), "version": foto.get("version"),
         "comprobado": (ultimo or {}).get("comprobado"), "conexion": (ultimo or {}).get("conexion", True),
         "ultimoOk": (ultimo or {}).get("ok", True), "errores": (ultimo or {}).get("errores") or [],
@@ -293,12 +290,12 @@ def estado():
     }
 
 
-def _url_ok(url):
+def _url_limpia(url):
+    """La dirección de Caudal limpia o, si no es válida, tal cual (para enseñarla en la pestaña)."""
     try:
-        cliente.comprueba_url(url)
-        return True
+        return cliente.comprueba_url(url)
     except cliente.ErrorCaudal:
-        return False
+        return url
 
 
 # ---------------------------------------------------------------- portero
@@ -416,7 +413,11 @@ def registra(app):
             return jsonify(ok=False, activo=False, error=str(e))
 
     def r_enlazar():
-        cuerpo, codigo = enlaza(request.get_json(silent=True) or {})
+        try:
+            cuerpo, codigo = enlaza(request.get_json(silent=True) or {})
+        except Exception as e:
+            logging.exception("[mod caudal] Fallo al enlazar")
+            cuerpo, codigo = {"ok": False, "errores": [f"Fallo inesperado: {e}"]}, 500
         return jsonify(cuerpo), codigo
 
     app.add_url_rule("/api/caudal-mod/sincronizar", endpoint="api_caudal_mod_sincronizar",

@@ -21,8 +21,8 @@
 
   const M = window.Mods;
   if (!M || !M.fiscal || !window.G || !window.DATOS) return;
-  const G = window.G, D = window.DATOS, F = M.fiscal;
-  const { $, escH, tablaOrdenable } = M.util;
+  const G = window.G, F = M.fiscal;
+  const { $, escH, tablaOrdenable, sum, comparar, kpisHtml, segm, signo, colorProducto, EVENTO_OPCION } = M.util;
   const fuente = M.util.cobros;
 
   /* ---------------------------------------------- estilos (prefijo imod) */
@@ -52,50 +52,20 @@
     document.head.appendChild(st);
   }
 
-  /* ---------------------------------------------- ventas de todos los años */
-  const ventas = { datos: null, error: null, promesa: null };
-  ventas.trae = () => {
-    if (location.protocol === "file:") {
-      ventas.datos = { anos: [], porAno: {} };
-      return Promise.resolve();
-    }
-    if (!ventas.promesa) {
-      ventas.promesa = fetch("api/irpf-mod", { headers: { Accept: "application/json" } })
-        .then(r => (r.ok ? r.json() : null))
-        .then(j => {
-          if (!j || !j.ok) ventas.error = (j && j.error) || "No he podido calcular tus ventas.";
-          ventas.datos = { anos: (j && j.anos) || [], porAno: (j && j.porAno) || {},
-                           opciones: (j && j.opciones) || { porAno: {} } };
-        })
-        .catch(() => { ventas.error = "No he podido calcular tus ventas."; ventas.datos = { anos: [], porAno: {}, opciones: { porAno: {} } }; });
-    }
-    return ventas.promesa;
-  };
+  /* ---------------------------------------------- ventas de todos los años (app/mods/irpf.py) */
+  const ventas = M.util.recurso({
+    url: "api/irpf-mod",
+    vacio: () => ({ anos: [], porAno: {}, opciones: { porAno: {} } }),
+    lee: j => ({ anos: j.anos || [], porAno: j.porAno || {}, opciones: j.opciones || { porAno: {} } }),
+    fallo: j => (j && j.error) || "No he podido calcular tus ventas.",
+    sinRed: "No he podido calcular tus ventas.",
+  });
 
   /* ---------------------------------------------- utilidades */
-  const sum = a => a.reduce((s, x) => s + x, 0);
-  const kpisHtml = ks => `<div class="kpis">${ks.map(k =>
-    `<div class="kpi"><div class="e">${k.e}</div><div class="v${k.c ? " " + k.c : ""}">${k.v}</div><div class="n">${k.n}</div></div>`).join("")}</div>`;
-  const comparar = (a, b) => (typeof a === "string" ? a.localeCompare(b, "es") : a - b);
   const pais = k => (k === "INT" ? "Intereses (cuentas y P2P)" : (F.PAISES[k] || F.PAISES.XX)[0]);
   // País del cobro para agrupar: los intereses, aparte.
   const paisCobro = c => (c.int ? "INT" : c.fiscal.pais || "XX");
-  const todosD = () => (D.productos || []).concat(D.otrosActivos || [], D.pasivos || []);
-  const colorDe = id => {
-    const p = todosD().find(x => x.id === id), c = p && (p.slotColor || p.color);
-    return c ? (document.documentElement.dataset.tema !== "claro" ? c[1] : c[0]) : G.css("--tinta3");
-  };
-  const segm = (cont, opciones, activo, alPulsar) => {
-    cont.innerHTML = "";
-    opciones.forEach(o => {
-      const b = document.createElement("button");
-      b.textContent = o.t;
-      b.setAttribute("aria-pressed", String(o.k === activo));
-      b.addEventListener("click", () => alPulsar(o.k));
-      cont.appendChild(b);
-    });
-  };
-  const signo = v => `<span class="${v >= 0 ? "pos" : "neg"}">${G.fmtEurSigno(v)}</span>`;
+  const colorDe = id => colorProducto(id) || G.css("--tinta3");
   const eur0 = v => (Math.abs(v) > 0.005 ? G.fmtEur(v) : "—");
   const nVentas = n => `${n} ${n === 1 ? "venta" : "ventas"}`;
 
@@ -373,7 +343,6 @@
 
   /* ---------------------------------------------- ventas (lo de «Para la Renta» del autor) */
   /* ---------------------------------------------- opciones (de Caudal) */
-  const NOMBRE_OP = { btc: "Recompra", stc: "Venta para cerrar", vencida: "Vencida", asignada: "Asignada", ejercida: "Ejercida" };
   function pintaOpciones(op, ano, info) {
     const sec = $("#imodOpciones");
     if (!op.resultados.length && !info.aviso) return;
@@ -394,7 +363,7 @@
       h += `<div class="tablaEnv"><table class="dt"><thead><tr><th>Fecha</th><th>Contrato</th><th>Evento</th><th>Transmisión</th>
           <th>Adquisición</th><th>Ganancia o pérdida</th></tr></thead><tbody>${op.resultados.map(r => `<tr>
           <td>${G.fmtFecha(r.fecha)}</td><td>${escH(r.contrato || "")}<span class="fiscalRevisar">${escH(r.simbolo || "")}</span></td>
-          <td>${escH(NOMBRE_OP[r.subtipo] || r.subtipo || "")}</td><td>${G.fmtEur(r.transmision)}</td><td>${G.fmtEur(r.adquisicion)}</td>
+          <td>${escH(EVENTO_OPCION[r.subtipo] || r.subtipo || "")}</td><td>${G.fmtEur(r.transmision)}</td><td>${G.fmtEur(r.adquisicion)}</td>
           <td>${signo(r.resultado)}</td></tr>`).join("")}</tbody></table></div>
         <p class="subt imodNota">Van con las ventas a «ganancias y pérdidas patrimoniales» de la base del ahorro (en la Renta,
           «otros elementos patrimoniales»). La regla de los dos meses no se aplica a las opciones; sí a las acciones que te

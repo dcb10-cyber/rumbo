@@ -84,7 +84,8 @@
     LS: "PT", BR: "BE", VI: "AT", CO: "DK", ST: "SE", OL: "NO", HE: "FI", TO: "CA", V: "CA", AX: "AU",
     T: "JP", HK: "HK", SS: "CN", SZ: "CN", SI: "SG", SA: "BR", MX: "MX", KS: "KR", TA: "IL", NS: "IN", TW: "TW" };
   // Brókers y bancos que retienen el 19 % en España (los extranjeros, como IBKR o Degiro, no).
-  const RETIENEN_ES = /myinvestor|caixa|ing\b|openbank|bbva|santander|bankinter|renta ?4|self ?bank|sabadell|kutxa|unicaja|abanca|ibercaja|cajamar|evo|inversis|imagin|indexa|r4|andbank|deutsche bank/i;
+  // Las siglas cortas van como palabra entera: «ing» no puede casar con «Trading 212» ni «evo» con «Revolut».
+  const RETIENEN_ES = /myinvestor|caixa|\bing\b|openbank|bbva|santander|bankinter|renta ?4|self ?bank|sabadell|kutxa|unicaja|abanca|ibercaja|cajamar|\bevo\b|inversis|imagin|indexa|\br4\b|andbank|deutsche bank/i;
 
   const LS = "patrimonio.fiscalBroker";   // lo que elegiste para cada bróker (retiene o no)
   const lsLee = () => { try { return JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) { return {}; } };
@@ -417,8 +418,9 @@
       const celda = tr.children[2];
       if (celda) celda.insertAdjacentHTML("beforeend", "<br>" + etiqueta(c, info[c.producto] && info[c.producto].tipo));
     });
-    // Recuento al pie («9 movimientos.»)
-    const tabla = document.querySelector('#editor button[data-acc="editarMov"]').closest(".tarjeta");
+    // Recuento al pie («9 movimientos.»). La tabla puede haber cambiado mientras llegaban los datos.
+    const primero = document.querySelector('#editor button[data-acc="editarMov"]');
+    const tabla = primero && primero.closest(".tarjeta");
     const pie = tabla && [...tabla.querySelectorAll("p.subt")].find(p => /movimientos\.$/.test(p.textContent.trim()) || p.dataset.fmod);
     if (pie && total) {
       let span = pie.querySelector(".fmodCuenta");

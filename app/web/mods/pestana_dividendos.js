@@ -24,8 +24,9 @@
 
   const M = window.Mods;
   if (!M || !window.G || !window.DATOS) return;
-  const G = window.G, D = window.DATOS;
-  const { $, escH, tablaOrdenable } = M.util;
+  const G = window.G;
+  const { $, escH, tablaOrdenable, sum, comparar, kpisHtml, segm, colorProducto } = M.util;
+  const prodD = M.util.productoPanel;   // producto del panel (valor, coste y color de hoy)
 
   const TAB = "dividendos";
   const MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -66,15 +67,11 @@
   /* ---------------------------------------------- datos */
   const fuente = M.util.cobros;   // compartido con la pestaña IRPF (mods.js)
 
-  // Productos del panel (con valor, coste y color de hoy).
-  const todosD = () => (D.productos || []).concat(D.otrosActivos || [], D.pasivos || []);
-  const prodD = id => todosD().find(p => p.id === id);
-  const oscuro = () => document.documentElement.dataset.tema !== "claro";
+  // Color de cada producto: el suyo o, si no tiene (ya no está en el panel), uno de la paleta.
   const PALETA = () => [1, 3, 2, 4, 7, 5, 9, 6, 8, 10, 12, 11].map(i => G.css("--s" + i));
   function colorDe(id, i) {
-    const p = prodD(id);
-    const c = p && (p.slotColor || p.color);
-    if (c) return oscuro() ? c[1] : c[0];
+    const c = colorProducto(id);
+    if (c) return c;
     const pal = PALETA();
     return pal[i % pal.length];
   }
@@ -90,7 +87,6 @@
   const estado = { clase: null, periodo: null, ordenProd: { k: "total", asc: false }, ordenCobros: { k: "fecha", asc: false } };
 
   /* ---------------------------------------------- utilidades */
-  const sum = a => a.reduce((s, x) => s + x, 0);
   const restaDias = (iso, n) => {
     const d = new Date(iso + "T12:00:00Z");
     d.setUTCDate(d.getUTCDate() - n);
@@ -101,20 +97,6 @@
   const pctS = v => (v == null || !isFinite(v) ? "—" : G.fmtPctSigno(v, 1));
   const varia = (a, b) => (b > 0 ? a / b - 1 : null);
   const clsVar = v => (v == null ? "" : v >= 0 ? "pos" : "neg");
-  const kpisHtml = ks => `<div class="kpis">${ks.map(k =>
-    `<div class="kpi"><div class="e">${k.e}</div><div class="v${k.c ? " " + k.c : ""}">${k.v}</div><div class="n">${k.n}</div></div>`).join("")}</div>`;
-  const comparar = (a, b) => (typeof a === "string" ? a.localeCompare(b, "es") : a - b);
-
-  function segm(cont, opciones, activo, alPulsar) {
-    cont.innerHTML = "";
-    opciones.forEach(o => {
-      const b = document.createElement("button");
-      b.textContent = o.t;
-      b.setAttribute("aria-pressed", String(o.k === activo));
-      b.addEventListener("click", () => alPulsar(o.k));
-      cont.appendChild(b);
-    });
-  }
 
   function frecuencia(n) {
     if (!n) return null;

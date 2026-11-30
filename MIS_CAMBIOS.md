@@ -10,10 +10,12 @@ marcadas con `[mod]` que enganchan esas carpetas (lista completa más abajo).
 ```
 app/mods/                      ← lo mío, parte del servidor (Python)
   __init__.py                    engancha todos los mods al servidor (lista MODS)
+  comun.py                       utilidades compartidas: num() y servidor()
   cache.py                       guarda en mis_datos/cache lo que se baja de internet
   pestana_dividendos.py          pestaña «Ingr. Pasivos»: todos los cobros  →  /api/dividendos-mod
   fiscal_dividendos.py           guarda las retenciones de cada dividendo (campo «fiscal»)
   irpf.py                        pestaña «IRPF»: ventas de todos los años  →  /api/irpf-mod
+  plan_empleo.py                 plan de pensiones de empleo: empresa y tú (de la nota)  →  /api/plan-empleo-mod
   empresa/                       datos de empresas de Yahoo para acciones y ETF
     yahoo.py                       qué se pide a Yahoo y cómo se lee
     comun.py                       a qué productos se aplica y cómo se recorre la cartera
@@ -28,7 +30,8 @@ app/mods/                      ← lo mío, parte del servidor (Python)
     rutas.py                       /api/caudal-mod/sincronizar, /estado, /enlazar y el portero (409)
     opciones.py                    opciones de Caudal (solo se enseñan): IRPF, pasivo y /api/caudal-mod/opciones
 app/web/mods/                  ← lo mío, parte del navegador (JavaScript)
-  mods.js                        núcleo: carga los demás y reparte las llamadas de app.js
+  mods.js                        núcleo: carga los demás, reparte las llamadas de app.js y da Mods.util
+                                 (pestañas, tablas ordenables, datos del servidor, formatos comunes)
   empresa/
     comun.js                       estilos (clases emod…) y formatos comunes
     dividendos.js / cifras.js / analistas.js   un archivo por apartado
@@ -39,9 +42,12 @@ app/web/mods/                  ← lo mío, parte del navegador (JavaScript)
   pestana_irpf.js                pestaña «IRPF»: retenciones e impuestos
   caudal.js                      pastilla «Caudal ✓», candados 🔒 en Mis datos y pestaña «Caudal» (enlaces)
   opciones.js                    pestaña «Opciones» (solo lectura: abiertas, calendario, campañas, resultados)
-tests/test_mods_empresa.py     ← mis pruebas (sin internet)
+  plan_empleo.js                 «Empresa y tú» en la pestaña del plan de pensiones de empleo
+tests/test_mods_repo.py        ← mis pruebas (sin internet): las de todo el fork (enganches, [mod], sin código en línea)
+tests/test_mods_empresa.py
 tests/test_mods_dividendos.py
 tests/test_mods_irpf.py
+tests/test_mods_plan_empleo.py
 tests/test_mods_caudal.py        (Caudal simulado con el contrato: nunca sale a la red)
 tests/test_mods_caudal_opciones.py   (opciones: 404, IRPF, pasivo, asignación y regla de los dos meses)
 tests/datos/caudal_contrato_v1.json   contrato con Caudal (datos inventados; copia idéntica del de Caudal)
@@ -53,7 +59,7 @@ caudal.ejemplo.json            ← plantilla de mis_datos/caudal.json (sin token
 **Para añadir una pestaña nueva**: `Mods.util.pestana({ id, texto, despuesDe, pinta(panel) })` (en
 `mods.js`) crea el botón y el panel y se encarga de recordarla, del tema, la moneda, etc.
 
-**Para añadir un mod nuevo** (por ejemplo, el control de gastos), sin tocar nada del autor:
+**Para añadir un mod nuevo**, sin tocar nada del autor:
 - Servidor: crea `app/mods/gastos.py` (o una carpeta) con `registra(app, cartera, carpeta_cache)`
   y añádelo a la lista `MODS` de `app/mods/__init__.py`.
 - Navegador: crea `app/web/mods/gastos.js` que llame a `Mods.registra({ ficha, resumen })` y
@@ -84,7 +90,7 @@ siempre basta con quedarse con las dos partes (lo del autor y la línea `[mod]`)
 | `app/web/editor.js` | 1 línea tras `rellena(...)` en `formMovimiento()`: `Mods.formMovimiento(...)` | campos de retenciones en el formulario |
 | `app/web/editor.js` | 2 líneas: 13 colores en el selector | color negro |
 
-La prueba `test_lo_tocado_del_autor_lleva_mod` comprueba que toda línea añadida en un archivo
+La prueba `test_lo_tocado_del_autor_lleva_mod` (en `tests/test_mods_repo.py`) comprueba que toda línea añadida en un archivo
 del autor lleva `[mod]` (necesita git y el remoto «upstream»; si no, se salta). Los dos JSON del mod de
 Caudal (`tests/datos/caudal_contrato_v1.json` y `caudal.ejemplo.json`) están en su lista de archivos míos,
 porque en un JSON no se pueden poner comentarios (y desde el 27/11 también `caudal_opciones_v1.json` y
@@ -355,8 +361,9 @@ porque en un JSON no se pueden poner comentarios (y desde el 27/11 también `cau
   - Prueba `PanelIdentico` (test_mods_caudal.py): fallaba 1 de cada 3-4 veces porque comparaba la hora del
     cálculo (`generado`) y a veces caía en segundos distintos. Ahora no la compara. 10 de 10 en verde.
   - Carpeta `Claude outputs/` (copias que deja la app de Claude): lleva su propio `.gitignore` (`*`) para que
-    nunca se suba nada de ahí. El 27/11 se subió por error `Claude outputs/env` con claves: hay que borrarlo y cambiar las claves
-    cambiadas (llave de Rumbo en `mis_datos/.acceso` y token de Caudal).
+    nunca se suba nada de ahí. El 27/11 se subió por error `Claude outputs/env` con claves. Borrar el archivo no
+    basta (sigue en el historial de GitHub): hay que **cambiar las dos claves** (la llave de Rumbo en
+    `mis_datos/.acceso` y el token de lectura de Caudal).
 
 - **27/11/2026 · Opciones de Caudal** (`app/mods/caudal/opciones.py`, `web/mods/opciones.js`, IRPF y pestaña Caudal).
   - Rumbo **no entiende de opciones**: solo enseña lo que manda Caudal. Las opciones se apuntan (o importan) en Caudal.
@@ -382,6 +389,58 @@ porque en un JSON no se pueden poner comentarios (y desde el 27/11 también `cau
     opciones da **el mismo panel y la misma Renta**. Total: 364 OK. Prueba de punta a punta con las dos apps
     arrancadas, datos inventados y sin internet: todo cuadra (ver AVANCES.md de Caudal, Paso 7).
 
+- **29/11/2026 · Depuración y orden del código** (sin funciones nuevas; nada del autor tocado).
+  - Revisado todo el código. El del autor solo tiene las líneas `[mod]` de la tabla de arriba (comprobado
+    contra danidm98/rumbo, que no tiene versiones nuevas desde el 22/10). Así que el orden se ha hecho solo en
+    lo mío, para poder seguir trayendo sus actualizaciones sin conflictos.
+  - **Arreglos**:
+    - Retenciones: «¿Tu bróker retiene en España?» marcaba «Sí» por defecto para **Trading 212** (casaba con
+      «ing») y **Revolut** (casaba con «evo»). Ahora esas siglas solo valen como palabra entera (ING, EVO, R4).
+      Lo que ya hubieras elegido para cada bróker se sigue recordando igual.
+    - Mis datos → Movimientos: si la tabla cambiaba mientras llegaban las retenciones, salía un error en la
+      consola (no se veía, pero cortaba el recuento del pie). Ya no.
+    - Pestaña Caudal: si algo fallaba de forma inesperada al enlazar, solo salía «No he podido hablar con
+      Rumbo»; ahora sale el motivo, como en sincronizar.
+  - **Más rápido**:
+    - La foto de Caudal ya validada se guarda en memoria y no se vuelve a leer mientras no cambie (antes se
+      leía y comprobaba entera cada vez que Rumbo leía la cartera).
+    - «Dividendos y precio»: los movimientos se reparten por producto una sola vez y se ordenan una vez por
+      producto (antes, una vez por cada dividendo de Yahoo).
+    - «Ingr. Pasivos» e «IRPF»: los productos del panel se buscan en un índice en vez de recorrer la lista
+      cada vez.
+  - **Ordenado**:
+    - Lo repetido en varios archivos va ahora en un solo sitio: `app/mods/comun.py` (servidor) y `Mods.util`
+      en `mods.js` (navegador: cifras clave, botones de elegir, colores de producto, formatos, nombres de las
+      opciones y un único cargador de datos para cobros, ventas y empresa).
+    - Las pruebas de todo el fork (enganches, `[mod]`, sin código en línea, `mis_datos/` ignorado) están en
+      `tests/test_mods_repo.py`, en vez de repartidas entre las de empresa y Caudal.
+    - Quitado código muerto (lo que no hacía nada, imports sin usar) y puestas al día las descripciones.
+  - Comprobado: 364 pruebas OK (también la de `[mod]` con git y el remoto del autor) y 23 de JS. El panel sale
+    **idéntico** antes y después (mismo HTML) en todas las pestañas, a 1366 y 400 px, en demo, con cartera
+    propia, con Caudal activo y con opciones de Caudal, pulsando también los filtros de Ingr. Pasivos e IRPF.
+    Sin errores de JavaScript.
+
+- **30/11/2026 · Plan de pensiones de empleo (BBVA): «Empresa y tú»** (`plan_empleo.py/.js`).
+  - **Meterlo en Rumbo (sin código)**: `Claude outputs/plan_empleo_bbva.csv` (sale de BD_PE del Excel) se importa en
+    Mis datos → Importar → Plantilla. Crea «Plan de Empleo BBVA» (tipo Plan de pensiones, valor anotado a mano) con
+    91 aportaciones (empresa + seguro + personal = 12.915,99 €) y valores a fin de mes. Los valores hasta oct-2026 son
+    **estimados** con la TIR del plan (3,06 %); el de 30/11/2026 es el real (VL 4,50026 × 3.222,91 = 14.503,93 €).
+    Comprobado en una copia: valor 14.503,93, aportado 12.915,99, plusvalía 1.587,94 (igual que el Excel), TIR 3,06 %.
+    El panel pasa a empezar en abril de 2018 (primera aportación).
+  - **Cada mes**: una Compra en el plan con el total y la nota `PE · empresa 133,17 · seguro 8,01 · personal 20,84`
+    (vale en cualquier orden; «tú» o «trabajador» = personal) y su valor en Saldos y valores (VL × participaciones).
+  - **Dónde se ve**: Productos → el plan → tarjeta «Empresa y tú» debajo de la ficha: vale hoy, lo de la empresa (con
+    el seguro), lo tuyo, ganancia del plan y TIR, cuántas veces vale el plan lo que has puesto tú (×8,76), barra del
+    reparto (empresa / seguro / tú / ganancia, como el Excel), gráfico y tabla año a año con acumulado, y la Renta.
+  - **Renta** (art. 52 LIRPF, vigente en 2026): lo que reduce la base general cada año (empresa + tú, con topes), tu
+    tope para aportar tú según lo que pone la empresa (×2,5 hasta 500 €; 1.250 + 0,25 × lo que pase de 500 hasta
+    1.500 €; igual a lo de la empresa por encima de 1.500 € o si cobras más de 60.000 € de ella; todo dentro de
+    8.500 €) y lo que te queda. No mira el 30 % de los rendimientos del trabajo ni los 1.500 € de planes individuales.
+  - Avisos: aportaciones sin reparto en la nota, notas que no suman el importe y diferencias con lo aportado de Rumbo
+    (traspasos o rescates). Solo sale en planes de pensiones con al menos una aportación repartida.
+  - Ningún archivo del autor tocado: el mod se engancha por la lista `MODS` y `ARCHIVOS`. 8 pruebas nuevas
+    (372 en total, todas OK). Visto en Chrome con la demo + el plan: claro, oscuro y móvil, sin errores.
+
 ## Pendiente (ideas)
 - Opciones: el pasivo va a coste; cuando Caudal tenga precios de IBKR, irá a mercado (no hay que tocar nada aquí).
 - Opciones: la pestaña es de solo lectura a propósito; si algún día hiciera falta, un gráfico de resultados por mes.
@@ -390,7 +449,9 @@ porque en un JSON no se pueden poner comentarios (y desde el 27/11 también `cau
 - Previsión de cobros de los próximos 12 meses usando el calendario de Yahoo que ya baja el nivel 1.
 - Checklist de lo reclamable por país (formulario, plazo, si ya lo pediste).
 - Más cambios visuales: colores y textos.
-- Control de gastos (pensar antes de programar). Iría como mod nuevo (ver «Para añadir un mod nuevo»).
+- La Ayuda del autor todavía dice «Rendimiento → Para la Renta» (ahora está en IRPF).
+- Plan de empleo: cambiar los valores estimados por los reales a 31/12 de cada año (app o certificados de BBVA).
+- (Los gastos ya no van aquí: se llevan en Caudal.)
 
 ## Notas
 - mis_datos/ no se toca ni se sube a GitHub. Dentro, además de lo del autor:

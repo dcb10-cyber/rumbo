@@ -58,10 +58,8 @@ def comprueba_url(url):
     host = (partes.hostname or "").lower()
     if partes.username or partes.password:
         raise ErrorCaudal("La dirección de Caudal no puede llevar usuario ni contraseña.")
-    if partes.scheme == "http" and host in HOSTS_HTTP:
-        pass
-    elif partes.scheme == "https" and host:
-        pass
+    if (partes.scheme == "http" and host in HOSTS_HTTP) or (partes.scheme == "https" and host):
+        pass   # permitida
     elif partes.scheme == "http":
         raise ErrorCaudal(f"Para conectar con Caudal en «{host}» hace falta https (http solo vale en este ordenador).")
     else:

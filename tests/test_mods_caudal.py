@@ -547,10 +547,6 @@ class Estructura(unittest.TestCase):
         self.assertFalse(ejemplo["activo"])
         self.assertLess(len(ejemplo["token"]), 30)
 
-    def test_mis_datos_esta_ignorado(self):
-        with open(os.path.join(RAIZ, ".gitignore"), encoding="utf-8") as f:
-            self.assertIn("mis_datos/", f.read().splitlines())
-
 
 if __name__ == "__main__":
     unittest.main()

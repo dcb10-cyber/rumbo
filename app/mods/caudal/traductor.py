@@ -34,6 +34,7 @@ import copy
 import datetime as dt
 
 from ... import almacen
+from ..comun import num
 
 TIPOS = ("compra", "venta", "dividendo", "interes", "comision", "traspaso", "ajuste")
 ORDEN_DIA = {"compra": 0, "comision": 1, "dividendo": 2, "interes": 2, "venta": 3, "traspaso": 4, "ajuste": 6}
@@ -42,13 +43,6 @@ TOLERANCIA = 1e-6
 
 def _txt(v):
     return " ".join(str(v or "").split())
-
-
-def _num(v):
-    try:
-        return float(v or 0)
-    except (TypeError, ValueError):
-        return 0.0
 
 
 def nombre_producto(p):
@@ -136,14 +130,14 @@ def enlaza(crudo, cfg, manuales):
 def _datos_rumbo(op, pid, pid_destino, copia):
     """Lo que se pasa a almacen.guarda_movimiento (con las claves del formulario de Rumbo)."""
     tipo, fecha = op["tipo"], op["fecha"]
-    bruto, com, neto = _num(op.get("bruto_eur")), _num(op.get("comision_eur")), _num(op.get("neto_eur"))
+    bruto, com, neto = num(op.get("bruto_eur")), num(op.get("comision_eur")), num(op.get("neto_eur"))
     nota = _txt(op.get("nota"))[:200] or None
     base = {"fecha": fecha, "producto": pid, "nota": nota}
     if tipo == "compra":
-        return {**base, "tipo": "compra", "unidades": _num(op.get("unidades")), "importe": round(bruto + com, 2),
+        return {**base, "tipo": "compra", "unidades": num(op.get("unidades")), "importe": round(bruto + com, 2),
                 "comision": round(com, 2) or None}
     if tipo == "venta":
-        return {**base, "tipo": "venta", "unidades": _num(op.get("unidades")), "importe": round(bruto - com, 2),
+        return {**base, "tipo": "venta", "unidades": num(op.get("unidades")), "importe": round(bruto - com, 2),
                 "comision": round(com, 2) or None}
     if tipo in ("dividendo", "interes"):
         datos = {**base, "tipo": "dividendo", "unidades": 0, "importe": round(neto, 2),
@@ -151,18 +145,18 @@ def _datos_rumbo(op, pid, pid_destino, copia):
         if op.get("ret_origen_eur") is not None or op.get("ret_es_eur") is not None:
             # Las claves del formulario del mod de retenciones: fiscal_de() las valida y construye.
             pais = _txt(op.get("pais")).upper() or ("ES" if tipo == "interes" else "")
-            datos.update(fis_bruto=round(bruto, 2), fis_origen=round(_num(op.get("ret_origen_eur")), 2),
-                         fis_espana=round(_num(op.get("ret_es_eur")), 2), fis_pais=pais,
+            datos.update(fis_bruto=round(bruto, 2), fis_origen=round(num(op.get("ret_origen_eur")), 2),
+                         fis_espana=round(num(op.get("ret_es_eur")), 2), fis_pais=pais,
                          fis_convenio=op.get("convenio_pct"))
         return datos
     if tipo == "comision":
         return {**base, "tipo": "comision", "unidades": 0, "importe": round(neto, 2)}
     if tipo == "traspaso":
-        return {**base, "tipo": "traspaso", "destino": pid_destino, "unidades": _num(op.get("unidades")),
-                "unidadesDestino": _num(op.get("unidades_destino")), "importe": round(neto or bruto, 2)}
+        return {**base, "tipo": "traspaso", "destino": pid_destino, "unidades": num(op.get("unidades")),
+                "unidadesDestino": num(op.get("unidades_destino")), "importe": round(neto or bruto, 2)}
     # ajuste: Caudal dice cuántas cambian; Rumbo guarda cuántas tienes después.
     antes = almacen.unidades_a(copia, pid, fecha)
-    return {**base, "tipo": "ajuste", "unidades": round(antes + _num(op.get("unidades")), 8)}
+    return {**base, "tipo": "ajuste", "unidades": round(antes + num(op.get("unidades")), 8)}
 
 
 def traduce(crudo, cfg, manuales, desde):
@@ -236,7 +230,7 @@ def traduce(crudo, cfg, manuales, desde):
         pid = e_cuenta.get(cid)
         if not pid or fecha < desde or fecha > hoy:
             continue
-        por_dia[(pid, fecha)] = round(por_dia.get((pid, fecha), 0.0) + _num(s.get("saldo_eur")), 2)
+        por_dia[(pid, fecha)] = round(por_dia.get((pid, fecha), 0.0) + num(s.get("saldo_eur")), 2)
         cuentas_de.setdefault((pid, fecha), []).append(cid)
     for (pid, fecha), valor in sorted(por_dia.items()):
         cids = cuentas_de[(pid, fecha)]
@@ -289,7 +283,7 @@ def concilia(cartera_con_todo, posiciones, enlazados, hoy=None):
     """Compara las unidades de cada producto enlazado en Rumbo (cartera.json + Caudal) con las que
     dice Caudal (/inversion/posiciones). Devuelve los que no cuadran (tolerancia 1e-6)."""
     hoy = hoy or dt.date.today().isoformat()
-    caudal = {str(p.get("activo_id")): _num(p.get("unidades")) for p in posiciones or [] if isinstance(p, dict)}
+    caudal = {str(p.get("activo_id")): num(p.get("unidades")) for p in posiciones or [] if isinstance(p, dict)}
     por_producto = {}
     for e in enlazados:
         if e["clase"] == "activo":

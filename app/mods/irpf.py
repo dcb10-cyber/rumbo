@@ -17,6 +17,7 @@ ganancias, perdidas, saldo, saldoOtro, csv}}}. Son ganancias y pérdidas patrimo
 ahorro: la pestaña las suma con las ventas (y entran en la compensación del 25 % y en el arrastre de
 4 años). Los años que solo tienen opciones también salen en «anos».
 """
+from . import comun
 
 
 def ventas_por_ano(cfg):
@@ -44,7 +45,7 @@ def registra(app, cartera, carpeta_cache):
     from flask import jsonify
 
     def responde():
-        from .. import servidor
+        servidor = comun.servidor()
         if servidor.modo() == "todos":
             return jsonify(ok=False, error="La declaración es de cada persona: elige un perfil arriba.", anos=[], porAno={})
         try:

@@ -24,10 +24,16 @@ def obten(simbolo, carpeta):
     return cache.obten(carpeta, PREFIJO, simbolo, lambda g: CADUCA, lambda: yahoo.descarga_cotizacion(simbolo))
 
 
-def titulos_en(movs, fecha):
-    """Títulos que tenías justo antes de la fecha (lo comprado ese mismo día ya no cobra el dividendo)."""
+def _en_orden(movs):
+    """Los movimientos por fecha y, dentro del día, en el orden en que los aplica Rumbo."""
+    return sorted(movs, key=lambda m: (m.get("fecha") or "", ORDEN_MOV.get(m.get("tipo"), 5)))
+
+
+def titulos_en(movs, fecha, ordenados=False):
+    """Títulos que tenías justo antes de la fecha (lo comprado ese mismo día ya no cobra el dividendo).
+    ordenados=True si movs ya viene de _en_orden (así no se ordena otra vez en cada dividendo)."""
     n = 0.0
-    for m in sorted(movs, key=lambda m: (m.get("fecha") or "", ORDEN_MOV.get(m.get("tipo"), 5))):
+    for m in movs if ordenados else _en_orden(movs):
         if (m.get("fecha") or "") >= fecha:
             break
         u = float(m.get("unidades") or 0)
@@ -116,9 +122,10 @@ def metricas(guardado, movs, hoy=None):
     usados = set()
     filas = []
     primera = min((m["fecha"] for m in movs if m.get("tipo") == "compra" and m.get("fecha")), default=None)
+    movs_ord = _en_orden(movs)
     for f, a in divs:
         real = a * factor_split(f)   # lo que pagó de verdad por acción ese día (sin ajustar por splits posteriores)
-        tit = titulos_en(movs, f) if primera and f > primera else 0.0
+        tit = titulos_en(movs_ord, f, ordenados=True) if primera and f > primera else 0.0
         fila = {"fecha": f, "importe": round(real, 6), "titulos": round(tit, 6) if tit else 0,
                 "teToca": round(tit * real, 4) if tit else 0, "anotado": None, "estado": None}
         if tit:
@@ -167,10 +174,13 @@ def metricas(guardado, movs, hoy=None):
 
 def calcula(cfg, carpeta, hoy=None):
     """{id del producto: métricas de dividendos y precio} para las acciones y ETF de la cartera."""
+    movs_de = {}   # los movimientos de cada producto, repartidos una sola vez
+    for m in cfg.get("movimientos", []):
+        movs_de.setdefault(m.get("producto"), []).append(m)
+
     def uno(p, guardado):
         if not guardado or not guardado.get("datos"):
             return None
-        movs = [m for m in cfg.get("movimientos", []) if m.get("producto") == p["id"]]
-        return metricas({**guardado, "simbolo": p["codigo"]}, movs, hoy)
+        return metricas({**guardado, "simbolo": p["codigo"]}, movs_de.get(p["id"], []), hoy)
 
     return por_producto(cfg, TIPOS, lambda p: obten(p["codigo"], carpeta), uno)

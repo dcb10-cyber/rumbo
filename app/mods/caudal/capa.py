@@ -30,20 +30,20 @@ import logging
 import os
 import re
 
+from ..comun import servidor
+
 ESQUEMA_FOTO = 1
 _ID_PERFIL = re.compile(r"[a-z0-9_]{1,40}")
 _FECHA = re.compile(r"\d{4}-\d{2}-\d{2}")
 _ID_CAUDAL = re.compile(r"c\d+(\.\d+)?")
-_CACHE = {}   # ruta -> (marca del archivo, contenido): la foto no se vuelve a leer si no ha cambiado
-
-
-def _servidor():
-    from ... import servidor   # dentro de la función: servidor.py importa este mod al arrancar
-    return servidor
+# ruta -> (marca del archivo, foto ya validada): mientras el archivo no cambie no se vuelve a leer ni a
+# validar (la capa se pone cada vez que Rumbo lee la cartera). La foto devuelta es de SOLO LECTURA:
+# quien la use copia antes de cambiar nada (superpone, rutas y opciones ya lo hacen).
+_CACHE = {}
 
 
 def carpeta_datos():
-    return _servidor().DATOS
+    return servidor().DATOS
 
 
 def es_de_caudal(ident):
@@ -115,13 +115,13 @@ def lee_foto(perfil):
         marca = (st.st_mtime_ns, st.st_size)
         guardado = _CACHE.get(ruta)
         if guardado and guardado[0] == marca:
-            return _valida_foto(json.loads(guardado[1]), perfil)
+            return guardado[1]
         with open(ruta, encoding="utf-8") as f:
-            texto = f.read()
-        _CACHE[ruta] = (marca, texto)
-        return _valida_foto(json.loads(texto), perfil)
+            foto = _valida_foto(json.load(f), perfil)
     except (OSError, ValueError):
         return None
+    _CACHE[ruta] = (marca, foto)
+    return foto
 
 
 def guarda_foto(perfil, foto):

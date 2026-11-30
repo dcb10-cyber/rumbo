@@ -14,7 +14,7 @@
   const M = window.Mods;
   if (!M || !window.G || location.protocol === "file:") return;
   const G = window.G;
-  const { escH } = M.util;
+  const { escH, num, signo } = M.util;
   let datos = null, tab = null;
 
   const css = document.createElement("style");
@@ -26,9 +26,7 @@
     .omodDte.rojo{background:var(--mal);color:#fff} .omodDte.ambar{background:var(--aviso);color:#111}`;
   document.head.appendChild(css);
 
-  const num = (v, d = 2) => Number(v || 0).toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: d });
-  const signo = v => `<span class="${v >= 0 ? "pos" : "neg"}">${G.fmtEurSigno(v)}</span>`;
-  const NOMBRE = { btc: "Recompra", stc: "Venta para cerrar", vencida: "Vencida", asignada: "Asignada", ejercida: "Ejercida" };
+  const NOMBRE = M.util.EVENTO_OPCION;
 
   function lunes(iso) {
     const d = new Date(iso + "T12:00:00");
@@ -118,5 +116,4 @@
       obs.observe(tabs, { childList: true });
     }
   }
-  M.registra({});
 })();

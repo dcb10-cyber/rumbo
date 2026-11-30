@@ -14,13 +14,7 @@ Son los movimientos de tipo «dividendo» (dividendos, cupones, intereses de cue
 alquileres: Rumbo los anota todos con ese tipo). No baja nada de internet ni escribe nada.
 Las cuentas (totales, años, YOC…) las hace web/mods/pestana_dividendos.js.
 """
-
-
-def _num(v):
-    try:
-        return float(v or 0)
-    except (TypeError, ValueError):
-        return 0.0
+from .comun import num
 
 
 def cobros(cfg):
@@ -30,10 +24,10 @@ def cobros(cfg):
     for m in (cfg or {}).get("movimientos", []):
         if m.get("tipo") != "dividendo" or m.get("producto") not in prods or not m.get("fecha"):
             continue
-        u = _num(m.get("unidades"))
+        u = num(m.get("unidades"))
         lista.append({"id": m.get("id"), "fecha": str(m["fecha"])[:10], "producto": m["producto"],
-                      "importe": round(_num(m.get("importe")), 2),
-                      "comision": round(_num(m.get("comision")), 2),
+                      "importe": round(num(m.get("importe")), 2),
+                      "comision": round(num(m.get("comision")), 2),
                       "unidades": u if u > 0 else None,
                       "nota": str(m.get("nota") or ""),
                       "fiscal": m.get("fiscal") if isinstance(m.get("fiscal"), dict) else None})

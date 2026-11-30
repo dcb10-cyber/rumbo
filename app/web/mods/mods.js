@@ -11,7 +11,8 @@
    Todas marcadas con [mod]. Este archivo:
      1. carga los scripts de cada apartado (lista ARCHIVOS, en ese orden),
      2. reparte esas llamadas entre los apartados,
-     3. da utilidades comunes en Mods.util.
+     3. da utilidades comunes en Mods.util (pestañas, tablas ordenables, datos del servidor,
+        formatos y trozos de HTML que comparten los apartados).
 
    Para añadir un apartado nuevo: crea su .js en esta carpeta, que llame a
    Mods.registra({ ficha(p, color) {...}, resumen(todos, color) {...}, mes(meses) {...},
@@ -36,6 +37,7 @@
     "pestana_irpf.js",         // pestaña «IRPF»: retenciones e impuestos de esos cobros
     "caudal.js",               // Caudal → Rumbo: pastilla, candados 🔒 y pestaña «Caudal»
     "opciones.js",             // pestaña «Opciones» (solo lectura, lo da Caudal)
+    "plan_empleo.js",          // plan de pensiones de empleo: «Empresa y tú» en la pestaña del producto
   ];
 
   /* ---------------------------------------------- utilidades comunes */
@@ -61,22 +63,80 @@
   }
   const oculta = sec => { sec.hidden = true; sec.innerHTML = ""; };
 
-  // Datos de una ruta del servidor ({ok, productos}), pedidos una sola vez.
-  // f.datos es null mientras no han llegado; luego, {id del producto: ...} (vacío si falla).
-  function fuente(url) {
-    const f = { datos: null, promesa: null };
-    f.trae = () => {
-      if (location.protocol === "file:") return Promise.resolve((f.datos = {}));
-      if (!f.promesa) {
-        f.promesa = fetch(url, { headers: { Accept: "application/json" } })
-          .then(r => (r.ok ? r.json() : null))
-          .then(j => (f.datos = (j && j.ok && j.productos) || {}))
-          .catch(() => (f.datos = {}));
+  // Datos de una ruta propia del servidor, pedidos una sola vez y compartidos por quien los use.
+  // r.datos: null mientras no han llegado; luego lo que da lee(j) (o vacio() si no se pudo).
+  // r.error: null o el texto a enseñar. cfg: {
+  //   url, vacio() (datos sin nada), lee(j) (de la respuesta a los datos),
+  //   fallo(j) (texto si la respuesta no es ok), sinRed (texto si no llega), sinApp (texto sin servidor) }
+  function recurso(cfg) {
+    const r = { datos: null, error: null, promesa: null };
+    r.trae = () => {
+      if (location.protocol === "file:") {
+        r.datos = cfg.vacio();
+        if (cfg.sinApp) r.error = cfg.sinApp;
+        return Promise.resolve(r.datos);
       }
-      return f.promesa;
+      if (!r.promesa) {
+        r.promesa = fetch(cfg.url, { headers: { Accept: "application/json" } })
+          .then(x => (x.ok ? x.json() : null))
+          .then(j => {
+            if ((!j || !j.ok) && cfg.fallo) r.error = cfg.fallo(j);
+            return (r.datos = cfg.lee(j || {}));
+          })
+          .catch(() => {
+            if (cfg.sinRed) r.error = cfg.sinRed;
+            return (r.datos = cfg.vacio());
+          });
+      }
+      return r.promesa;
     };
-    return f;
+    return r;
   }
+
+  // Datos por producto de una ruta de los apartados de empresa ({ok, productos}): {id: ...} (vacío si falla).
+  const fuente = url => recurso({ url, vacio: () => ({}), lee: j => (j.ok && j.productos) || {} });
+
+  /* ---------------------------------------------- formatos y trozos de HTML comunes */
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  // Para ordenar tablas: textos en orden alfabético (castellano) y números de menor a mayor.
+  const comparar = (a, b) => (typeof a === "string" ? a.localeCompare(b, "es") : a - b);
+  // Número a la española, sin ceros de relleno («1.234,5»).
+  const num = (v, d = 2) => Number(v || 0).toLocaleString("es-ES", { minimumFractionDigits: 0, maximumFractionDigits: d });
+  // Importe con su signo, en verde (positivo) o rojo (negativo).
+  const signo = v => `<span class="${v >= 0 ? "pos" : "neg"}">${window.G.fmtEurSigno(v)}</span>`;
+  // Fila de cifras clave como las del autor. ks: [{ e: etiqueta, v: valor, n: nota, c?: clase del valor }].
+  const kpisHtml = ks => `<div class="kpis">${ks.map(k =>
+    `<div class="kpi"><div class="e">${k.e}</div><div class="v${k.c ? " " + k.c : ""}">${k.v}</div><div class="n">${k.n}</div></div>`).join("")}</div>`;
+  // Botones de «elige uno» (clase segm del autor). opciones: [{ k, t }]; alPulsar(k).
+  function segm(cont, opciones, activo, alPulsar) {
+    cont.innerHTML = "";
+    opciones.forEach(o => {
+      const b = document.createElement("button");
+      b.textContent = o.t;
+      b.setAttribute("aria-pressed", String(o.k === activo));
+      b.addEventListener("click", () => alPulsar(o.k));
+      cont.appendChild(b);
+    });
+  }
+  // Un producto del panel del autor (con su valor, coste y color de hoy), buscado por id.
+  // DATOS no cambia sin recargar la página: la lista se reparte en un Map una sola vez.
+  let porId = null;
+  function productoPanel(id) {
+    if (!porId) {
+      const D = window.DATOS;
+      porId = new Map();
+      (D.productos || []).concat(D.otrosActivos || [], D.pasivos || [])
+        .forEach(p => { if (!porId.has(p.id)) porId.set(p.id, p); });
+    }
+    return porId.get(id);
+  }
+  // Color del producto en el tema actual, o null si no tiene.
+  function colorProducto(id) {
+    const p = productoPanel(id), c = p && (p.slotColor || p.color);
+    return c ? (document.documentElement.dataset.tema !== "claro" ? c[1] : c[0]) : null;
+  }
+  // Nombre de cada evento de una opción (los da Caudal).
+  const EVENTO_OPCION = { btc: "Recompra", stc: "Venta para cerrar", vencida: "Vencida", asignada: "Asignada", ejercida: "Ejercida" };
 
   // Tabla que se ordena pulsando la cabecera. cols: [{ k, t, titulo?, celda(fila) }].
   // celda devuelve el HTML de la celda o null («—»). orden: { k, asc } (se recuerda entre repintados).
@@ -166,29 +226,16 @@
     return { panel, abierta, pinta, abre };
   }
 
-  // Todos los dividendos, intereses… uno a uno (app/mods/pestana_dividendos.py), pedidos una sola vez.
-  // cobros.datos: null mientras no han llegado; luego {cobros, productos}. cobros.error: texto o null.
-  const cobros = { datos: null, error: null, promesa: null };
-  cobros.trae = () => {
-    if (location.protocol === "file:") {
-      cobros.datos = { cobros: [], productos: {} };
-      cobros.error = "Esta pestaña solo funciona con la app abierta (Iniciar.bat).";
-      return Promise.resolve(cobros.datos);
-    }
-    if (!cobros.promesa) {
-      cobros.promesa = fetch("api/dividendos-mod", { headers: { Accept: "application/json" } })
-        .then(r => (r.ok ? r.json() : null))
-        .then(j => {
-          if (!j || !j.ok) cobros.error = "No he podido leer tus cobros" + (j && j.error ? `: ${j.error}` : ".");
-          cobros.datos = { cobros: (j && j.cobros) || [], productos: (j && j.productos) || {} };
-        })
-        .catch(() => {
-          cobros.error = "No he podido leer tus cobros. ¿Está abierta la ventana de Rumbo?";
-          cobros.datos = { cobros: [], productos: {} };
-        });
-    }
-    return cobros.promesa;
-  };
+  // Todos los dividendos, intereses… uno a uno (app/mods/pestana_dividendos.py), pedidos una sola vez
+  // para «Ingr. Pasivos» e «IRPF». cobros.datos: null mientras no han llegado; luego {cobros, productos}.
+  const cobros = recurso({
+    url: "api/dividendos-mod",
+    vacio: () => ({ cobros: [], productos: {} }),
+    lee: j => ({ cobros: j.cobros || [], productos: j.productos || {} }),
+    fallo: j => "No he podido leer tus cobros" + (j && j.error ? `: ${j.error}` : "."),
+    sinRed: "No he podido leer tus cobros. ¿Está abierta la ventana de Rumbo?",
+    sinApp: "Esta pestaña solo funciona con la app abierta (Iniciar.bat).",
+  });
 
   // La fecha de hoy (AAAA-MM-DD, hora de tu ordenador), o la de los datos si fuera posterior.
   function hoy() {
@@ -242,7 +289,10 @@
 
   window.Mods = {
     registra, ficha, resumen, mes, componentes, formMovimiento,
-    util: { $, escH, visible, seccion, oculta, fuente, tablaOrdenable, pestana, cobros, hoy, fichaActual: () => fichaActual },
+    util: {
+      $, escH, visible, seccion, oculta, recurso, fuente, tablaOrdenable, pestana, cobros, hoy, fichaActual: () => fichaActual,
+      sum, comparar, num, signo, kpisHtml, segm, productoPanel, colorProducto, EVENTO_OPCION,
+    },
   };
   const pend = window.MODS_FICHA;
   if (pend) fichaActual = pend[0] && pend[0].id;

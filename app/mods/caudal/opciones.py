@@ -25,6 +25,7 @@ las deudas del patrimonio: así no se infla con primas que aún no son tuyas.
 import datetime as dt
 
 from ... import almacen
+from ..comun import num, servidor
 from . import capa, cliente
 
 RUTAS = {
@@ -33,25 +34,17 @@ RUTAS = {
     "pasivo": "/api/v1/opciones/lectura/pasivo?corte=fin_mes",
     "campanas": "/api/v1/opciones/lectura/campanas",
 }
-CLAVES = {"resultados": "resultados", "abiertas": "abiertas", "pasivo": "pasivo", "campanas": "campanas"}
 AVISO_SIN_MODULO = "Caudal sin módulo de opciones: lo demás sigue igual."
 PREFIJO_PASIVO = "cvop_"
-
-
-def _num(v):
-    try:
-        return float(v or 0)
-    except (TypeError, ValueError):
-        return 0.0
 
 
 def comprueba_formato(nombre, cuerpo):
     """Problemas de forma (lista vacía si vale)."""
     if not isinstance(cuerpo, dict) or cuerpo.get("schema") != 1 or not isinstance(cuerpo.get("version"), str):
         return [f"Caudal ha mandado las opciones «{nombre}» con un formato que no conozco (schema distinto de 1)."]
-    lista = cuerpo.get(CLAVES[nombre])
+    lista = cuerpo.get(nombre)   # cada respuesta trae su lista con el mismo nombre que la ruta
     if not isinstance(lista, list) or not all(isinstance(x, dict) for x in lista):
-        return [f"A las opciones «{nombre}» de Caudal les falta la lista «{CLAVES[nombre]}»."]
+        return [f"A las opciones «{nombre}» de Caudal les falta la lista «{nombre}»."]
     if nombre == "resultados":
         for r in lista:
             if not isinstance(r.get("ejercicio"), int) or not isinstance(r.get("fecha"), str) \
@@ -113,7 +106,8 @@ def valoraciones_pasivo(opc, producto, copia, desde, hoy=None):
         if fecha < (desde or "") or fecha > hoy:
             continue
         try:
-            v = almacen.guarda_valoracion(copia, {"producto": producto, "fecha": fecha, "valor": round(_num(x.get("pasivo_eur")), 2)})
+            v = almacen.guarda_valoracion(copia, {"producto": producto, "fecha": fecha,
+                                                  "valor": round(num(x.get("pasivo_eur")), 2)})
         except almacen.ErrorValidacion as e:
             avisos.append(f"Pasivo de opciones del {fecha}: {' '.join(e.errores)}")
             continue
@@ -125,8 +119,7 @@ def valoraciones_pasivo(opc, producto, copia, desde, hoy=None):
 # ---------------------------------------------------------------- IRPF
 
 def _foto_activa():
-    from ... import servidor
-    return capa.foto_para(servidor.perfiles()["activo"])
+    return capa.foto_para(servidor().perfiles()["activo"])
 
 
 def opciones_de_foto(foto):
@@ -143,16 +136,16 @@ def resumen_irpf(foto=None):
     por_ano = {}
     for r in cuerpo.get("resultados") or []:
         a = por_ano.setdefault(str(r["ejercicio"]), {"resultados": [], "ganancias": 0.0, "perdidas": 0.0, "saldoOtro": 0.0})
-        res = _num(r.get("resultado_eur"))
+        res = num(r.get("resultado_eur"))
         a["resultados"].append({"fecha": r.get("fecha"), "contrato": (r.get("contrato") or {}).get("nombre"),
                                 "simbolo": (r.get("contrato") or {}).get("simbolo_occ"), "subtipo": r.get("subtipo"),
-                                "transmision": _num(r.get("transmision_eur")), "adquisicion": _num(r.get("adquisicion_eur")),
-                                "resultado": res, "otro": _num(r.get("resultado_otro_criterio_eur"))})
+                                "transmision": num(r.get("transmision_eur")), "adquisicion": num(r.get("adquisicion_eur")),
+                                "resultado": res, "otro": num(r.get("resultado_otro_criterio_eur"))})
         if res >= 0:
             a["ganancias"] += res
         else:
             a["perdidas"] += res
-        a["saldoOtro"] += _num(r.get("resultado_otro_criterio_eur"))
+        a["saldoOtro"] += num(r.get("resultado_otro_criterio_eur"))
     for ano, a in por_ano.items():
         a["ganancias"], a["perdidas"] = round(a["ganancias"], 2), round(a["perdidas"], 2)
         a["saldo"] = round(a["ganancias"] + a["perdidas"], 2)
