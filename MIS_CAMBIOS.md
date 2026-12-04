@@ -441,6 +441,17 @@ porque en un JSON no se pueden poner comentarios (y desde el 27/11 también `cau
   - Ningún archivo del autor tocado: el mod se engancha por la lista `MODS` y `ARCHIVOS`. 8 pruebas nuevas
     (372 en total, todas OK). Visto en Chrome con la demo + el plan: claro, oscuro y móvil, sin errores.
 
+- **04/12/2026 · Caudal (no Rumbo): al abrirlo salía sin datos hasta recargar.** El arranque abría el navegador
+  antes de que el servidor estuviera listo y la página no reintentaba. Arreglado en el repo de Caudal
+  (`Iniciar.bat`, `Iniciar_demo.bat`, `herramientas/abrir_cuando_listo.py`, `caudal/web/app.js` y ayudante `v11`);
+  detalle en `AVANCES.md` de Caudal. En Rumbo no se ha tocado nada.
+
+- **04/12/2026 · Decidido: Rumbo se fusiona en Caudal.** Caudal es la base y las pestañas de Rumbo se rehacen allí
+  una a una (plan «Plan: fusionar Rumbo en Caudal»). Mientras tanto Rumbo sigue funcionando igual con la
+  sincronización; cuando una pestaña esté en Caudal y cuadre, se esconde aquí. Al final, este fork queda congelado
+  como referencia (etiqueta `antes-de-fusion`) y ya no se traen actualizaciones del autor. En Rumbo no se ha tocado
+  código.
+
 ## Pendiente (ideas)
 - Opciones: el pasivo va a coste; cuando Caudal tenga precios de IBKR, irá a mercado (no hay que tocar nada aquí).
 - Opciones: la pestaña es de solo lectura a propósito; si algún día hiciera falta, un gráfico de resultados por mes.
