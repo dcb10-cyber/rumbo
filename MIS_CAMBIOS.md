@@ -1,5 +1,11 @@
 # Mis cambios en Rumbo
 
+> **05/12/2026 · Rumbo apagado (fase 6 de la fusión con Caudal).** Desde el día en que se ejecute
+> `python -m caudal.importers.rumbo_apagado --apagar` en Caudal, todo se apunta en Caudal y este Rumbo solo se abre
+> para consultar, con `Abrir_Rumbo_consulta.bat` (en la carpeta de Caudal): abre esta misma app sobre una COPIA de
+> `mis_datos` (en `Documentos\Rumbo_consulta`) y en el puerto 8770. Esta carpeta y `mis_datos` no se borran.
+> Detalle en `AVANCES.md` de Caudal, fase 6. En el código de Rumbo no se ha tocado nada.
+
 ## Versión base
 Fork de https://github.com/danidm98/rumbo, copiado el 22/11/2026.
 
@@ -451,6 +457,13 @@ porque en un JSON no se pueden poner comentarios (y desde el 27/11 también `cau
   sincronización; cuando una pestaña esté en Caudal y cuadre, se esconde aquí. Al final, este fork queda congelado
   como referencia (etiqueta `antes-de-fusion`) y ya no se traen actualizaciones del autor. En Rumbo no se ha tocado
   código.
+
+- **05/12/2026 · Rumbo apagado: queda solo para consultar** (fase 6 de la fusión, hecho en Caudal).
+  - Todo lo de Rumbo que merecía la pena está ya en Caudal (fases 1 a 5i). Lo que vino de aquí pasa a ser de
+    Caudal y se corrige allí; los conectores de Caudal que traían cosas de Rumbo dejan de hacerlo.
+  - Para mirar cómo hacía algo Rumbo: `Abrir_Rumbo_consulta.bat` en la carpeta de Caudal (copia de `mis_datos`,
+    puerto 8770). Lo que cambies ahí no se guarda en tus datos reales.
+  - Ningún archivo de Rumbo tocado.
 
 ## Pendiente (ideas)
 - Opciones: el pasivo va a coste; cuando Caudal tenga precios de IBKR, irá a mercado (no hay que tocar nada aquí).
